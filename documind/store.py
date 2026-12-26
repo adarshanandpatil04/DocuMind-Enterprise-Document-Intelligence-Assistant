@@ -66,7 +66,8 @@ class DocumentStore:
                 parts=[p.get_text("text")]
                 # Extract structured PDF tables when PyMuPDF can detect them.
                 try:
-                    found=p.find_tables()
+                    # Table detection is slow and memory-hungry, so skip it on long PDFs.
+                    found=p.find_tables() if len(doc)<=int(os.getenv("DOCUMIND_TABLE_MAX_PAGES","20")) else None
                     for table in found.tables:
                         rows=table.extract() or []
                         clean=[" | ".join(re.sub(r"\s+", " ", str(cell or "")).strip() for cell in row) for row in rows]
@@ -75,7 +76,7 @@ class DocumentStore:
                 except Exception:
                     pass
                 # OCR embedded page images if Tesseract and Pillow are available.
-                if os.getenv("DOCUMIND_OCR_ENABLED", "true").lower() in {"1","true","yes"}:
+                if len(parts[0].strip())<50 and os.getenv("DOCUMIND_OCR_ENABLED", "true").lower() in {"1","true","yes"}:
                     try:
                         import io
                         from PIL import Image
