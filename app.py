@@ -91,9 +91,12 @@ if page == "Overview":
 elif page == "Documents":
     st.subheader("Document library")
     uploads = st.file_uploader("Upload PDF, DOCX, XLSX, PPTX, TXT or CSV files", type=["pdf", "docx", "xlsx", "pptx", "txt", "csv"], accept_multiple_files=True)
-    background = st.checkbox("Process in background (requires Redis + Celery worker)")
+    background = bool(os.getenv("DOCUMIND_REDIS_URL")) and st.checkbox("Process in background (requires Redis + Celery worker)")
+    for level, message in st.session_state.pop("upload_messages", []):
+        getattr(st, level)(message)
     if uploads and st.button("Process and index documents", type="primary"):
-        bar = st.progress(0)
+        bar = st.progress(0, text="Indexing… please wait")
+        messages = []
         for i, f in enumerate(uploads):
             try:
                 if background:
@@ -103,14 +106,16 @@ elif page == "Documents":
                     staged.write_bytes(f.getvalue())
                     from documind.tasks import enqueue_ingestion
                     task = enqueue_ingestion(staged, user, f.name)
-                    st.success(f"Queued {f.name} for background indexing · Task {task.id}")
+                    messages.append(("success", f"Queued {f.name} for background indexing · Task {task.id}"))
                 else:
                     result = store.add_upload(f, user)
-                    st.success(f"Indexed {f.name}: {result['pages']} pages, {result['chunks']} chunks.")
+                    messages.append(("success", f"Indexed {f.name}: {result['pages']} pages, {result['chunks']} chunks."))
             except Exception as e:
-                st.error(f"{f.name}: {e}")
+                messages.append(("error", f"{f.name}: {e}"))
             bar.progress((i+1)/len(uploads))
-        if background: st.info("Refresh the Documents page after the worker finishes to see newly indexed files.")
+        if background: messages.append(("info", "Refresh the Documents page after the worker finishes to see newly indexed files."))
+        st.session_state["upload_messages"] = messages
+        st.rerun()
     if docs:
         query = st.text_input("Filter by filename")
         filtered = [d for d in docs if query.lower() in d["name"].lower()]
