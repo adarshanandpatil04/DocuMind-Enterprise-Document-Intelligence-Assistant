@@ -1,0 +1,20 @@
+services:
+  documind:
+    build: .
+    ports: ["8501:8501"]
+    env_file: .env
+    environment:
+      DOCUMIND_REDIS_URL: redis://redis:6379/0
+    volumes: ["./data:/app/data"]
+    depends_on: [redis]
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+  worker:
+    build: .
+    command: celery -A documind.celery_app.celery worker --loglevel=info
+    env_file: .env
+    environment:
+      DOCUMIND_REDIS_URL: redis://redis:6379/0
+    volumes: ["./data:/app/data"]
+    depends_on: [redis]

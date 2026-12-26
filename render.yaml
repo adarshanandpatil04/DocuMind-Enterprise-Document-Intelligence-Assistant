@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: documind
+    runtime: docker
+    envVars:
+      - {key: DOCUMIND_ADMIN_PASSWORD, sync: false}
+      - {key: DOCUMIND_SEMANTIC_SEARCH, value: "false"}
